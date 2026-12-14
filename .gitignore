@@ -1,0 +1,31 @@
+node_modules
+.env
+.env.*
+dist
+.expo
+.DS_Store
+# Environment files - Do not upload
+.env
+.env.*
+*.env
+**/.env
+**/.env.*
+**/*.env
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build folders
+dist/
+build/
+.next/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# System files
+.DS_Store
+Thumbs.db

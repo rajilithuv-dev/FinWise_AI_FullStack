@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "FinWise AI",
+    "slug": "finwise-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#111c35"
+    },
+    "android": {
+      "package": "com.finwiseai.app"
+    },
+    "ios": {
+      "bundleIdentifier": "com.finwiseai.app"
+    }
+  }
+}
