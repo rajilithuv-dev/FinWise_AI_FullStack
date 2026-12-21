@@ -1,94 +1,85 @@
-# FINWISE AI — Project explanation and Income vs Expenses logic
+# FINWISE AI — Web + Android Mobile Application
 
-## A. What the application does
+## Product overview
+FinWise AI provides a responsive web application and a native Android/iOS client using the same authenticated backend. Users can:
+- Record income and expenses, view cash flow, and review category totals.
+- Create monthly category budgets.
+- Maintain a manual trading journal.
+- Ask the AI assistant questions about their saved financial records.
+- View reports and manage their account.
 
-FinWise AI combines:
-1. Personal finance tracking — add income and expenses, assign categories and dates, and review cash flow.
-2. Budget and savings — define a monthly category limit and compare it with recorded expenses.
-3. Trading journal — manually record stock symbol, buy/sell side, quantity, entry/exit price, charges and notes.
-4. Portfolio analytics — calculate values from user-entered trade and holding data.
-5. AI assistant — answer questions and summarise patterns from the user's own saved records.
-6. Reports — show monthly totals, category breakdowns and trends.
+The mobile client is built with Expo / React Native. It uses Supabase Auth and stores its session with Expo SecureStore. The web client remains the existing React/Vite application. The mobile app is an additional client; it does not replace or rewrite the web UI.
 
-The proposal's scope is a tracking and analysis prototype. It does not execute real stock orders, connect to a broker, guarantee predictions or provide regulated financial advice.
+This is a tracking and analysis application. It does not place stock-market orders, promise returns, or provide regulated investment advice.
 
-## B. Income vs Expenses — detailed explanation
+## Roles and admin access
+The backend determines the role from the authenticated user's email and the server-only `ADMIN_EMAILS` allowlist. The mobile client requests `/api/profile` after sign-in and displays the Admin section only when the backend reports `role: "admin"`. The `/api/admin/users` endpoint additionally requires a server-side Supabase service-role key. Never put that key in web or mobile environment variables.
 
-Income is money received, such as salary or freelance income.
-Expenses are money spent, such as groceries, electricity, transport or shopping.
+To enable the administrator account:
+1. Add the exact administrator email to `ADMIN_EMAILS` in the backend hosting environment.
+2. Configure `SUPABASE_SERVICE_ROLE_KEY` only in the backend hosting environment if the admin user-list screen is required.
+3. Restart/redeploy the backend, then sign out and sign in again on mobile/web.
 
-For the selected period:
+Do not hardcode an admin role in the app or trust a role stored only in local device state.
 
-```js
-const income = transactions
-  .filter((item) => item.type === "income")
-  .reduce((total, item) => total + Number(item.amount), 0);
+## Environment configuration
+Copy each `.env.example` to `.env` in its respective folder and fill in the correct values locally:
+- `backend/.env`: MongoDB URI, Supabase URL/anon key, admin email allowlist, and server-only Gemini/Firebase/Supabase service secrets.
+- `web/.env`: Vite API URL and public Supabase/Firebase web configuration only.
+- `mobile/.env`: deployed API URL ending in `/api`, Supabase project URL and public anon/publishable key only.
 
-const expenses = transactions
-  .filter((item) => item.type === "expense")
-  .reduce((total, item) => total + Number(item.amount), 0);
+Never commit or share `.env` files. Never place Gemini keys, Firebase service-account JSON, MongoDB credentials, Supabase service-role/secret keys, or Expo access tokens in web/mobile builds. The delivered source archive intentionally omits local `.env` files and Git history; use the `.env.example` templates.
 
-const netCashFlow = income - expenses;
-const savingsRate = income > 0 ? (netCashFlow / income) * 100 : 0;
-```
-
-Example from the proposal:
-- Income = ₹75,000
-- Expenses = ₹42,500
-- Net savings / net cash flow = ₹32,500
-- Savings rate = ₹32,500 / ₹75,000 × 100 = 43.33%
-
-The chart uses two series:
-- `income`: total income for a calendar month.
-- `expenses`: total expenses for that calendar month.
-
-The React component uses Recharts `BarChart`, `Bar`, `XAxis`, `YAxis`, `Tooltip` and `ResponsiveContainer`. When a new transaction is saved, React state changes, the monthly chart data is recalculated, and the chart re-renders.
-
-Important: the PDF's ₹75,000 income, ₹42,500 expenses and ₹32,500 savings are illustrative sample figures. Real totals must come from transactions the user enters.
-
-## C. Where the implementation is
-
-### Web frontend
-- `web/src/App.jsx`: sidebar navigation, dashboard cards, Income vs Expenses chart, transaction list, finance budget cards, trading journal, AI chat UI, reports and settings.
-- `web/src/styles.css`: responsive desktop and mobile-web layout.
-- `web/src/services/api.js`: reusable authenticated API helper for connecting to Express endpoints.
-
-The frontend currently starts in local demo mode and saves transaction entries in browser `localStorage`, so you can open the UI without configuring MongoDB. The backend API is supplied separately as the next integration layer.
+## Run locally
+Open the project root in VS Code and use separate terminals:
 
 ### Backend
-- `backend/src/models/Transaction.js`: stores income/expense records.
-- `backend/src/routes/transactions.js`: create, list, edit and delete transaction APIs.
-- `backend/src/routes/summary.js`: calculates current-month income, expenses, savings and trading totals.
-- `backend/src/models/Budget.js` and `routes/budgets.js`: category budget and remaining amount.
-- `backend/src/models/Trade.js` and `routes/trades.js`: manual trading journal.
-- `backend/src/routes/auth.js`: register/login with bcrypt password hashing and JWT.
-- `backend/src/routes/ai.js`: safe starter response based on the user's saved transaction totals. This is a deterministic starter, not a connected external LLM.
+```bash
+cd backend
+npm ci
+npm run dev
+```
+The backend requires a reachable MongoDB database and the matching Supabase project configuration.
 
-### Mobile app
-- `mobile/App.js`: Expo React Native starter with Overview, Finance, Trading and AI tabs.
-- It currently uses local in-memory sample records so the mobile layout can be previewed quickly. The backend URL is prepared in `.env.example`; authenticated API integration is a subsequent development step.
+### Existing Web application
+```bash
+cd web
+npm ci
+npm run dev
+```
+Open the Vite URL shown in the terminal. The existing web UI source is preserved in `web/`.
 
-## D. API routes included
+### Android / iOS mobile app
+```bash
+cd mobile
+npm ci
+npx expo start
+```
+Use Expo Go for development preview where supported. For a distributable Android APK, configure an Expo EAS account/project and run:
+```bash
+npx eas-cli login
+npx eas-cli build:configure
+npx eas-cli build --platform android --profile preview
+```
+The EAS build requires your own Expo account and valid build configuration. A successful local ZIP does not itself mean an APK has already been built.
 
-| Method | Route | Purpose |
-|---|---|---|
-| GET | `/api/health` | Check backend |
-| POST | `/api/auth/register` | Create account |
-| POST | `/api/auth/login` | Sign in |
-| GET | `/api/transactions` | List user's transactions |
-| POST | `/api/transactions` | Add transaction |
-| PUT | `/api/transactions/:id` | Edit transaction |
-| DELETE | `/api/transactions/:id` | Delete transaction |
-| GET | `/api/budgets` | Get budgets and spending |
-| POST | `/api/budgets` | Create/update category budget |
-| GET | `/api/trades` | List trading journal entries |
-| POST | `/api/trades` | Add trade |
-| DELETE | `/api/trades/:id` | Delete trade |
-| GET | `/api/summary` | Monthly finance and trade summary |
-| POST | `/api/ai/ask` | Get starter financial summary |
+## Main API routes
+All account-specific endpoints require a Supabase access token in `Authorization: Bearer <token>`:
+- `GET /api/health`
+- `GET /api/profile`
+- `GET /api/admin/users` (administrator only; requires server-side Supabase service role key)
+- `GET|POST /api/transactions`, `DELETE /api/transactions/:id`
+- `GET|POST /api/trades`
+- `GET|POST /api/budgets`
+- `GET /api/summary`
+- `POST /api/ai/chat`
 
-All finance, budget, trade and AI routes require `Authorization: Bearer <JWT>`.
+The backend scopes financial records to the authenticated Supabase user ID. Test with separate user accounts before production deployment.
 
-## E. Trainer explanation
-
-“My project is FinWise AI, an AI-Based Personal Finance Tracker and Smart Trading Management System. Users can record income and expenses, set category-wise budgets, monitor savings, maintain a manual trading journal and review portfolio performance. The Financial Overview compares income and expenses using monthly chart data. The backend uses Node.js and Express to validate and process requests, MongoDB stores user-specific records, and the frontend uses React and Recharts. The mobile starter is built using Expo React Native. The first version is for tracking and analysis only; it does not place stock-market orders or provide investment advice.”
+## Important verification checklist
+- Confirm Supabase email/password sign-in and sign-out on web and mobile.
+- Confirm normal users cannot open `/api/admin/users` (expect HTTP 403).
+- Confirm the allowlisted admin can access the admin screen after re-login.
+- Confirm each user can only read their own transactions, trades, and budgets.
+- Confirm the Gemini API key and other provider secrets exist only on the backend.
+- Test Android builds against a deployed HTTPS backend; `localhost` on a phone points to the phone, not your development laptop.

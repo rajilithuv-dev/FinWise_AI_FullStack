@@ -3,8 +3,12 @@ import {authRequired} from './middleware/auth.js';import {Transaction,Trade,Budg
 const app=express();app.use(cors({origin:process.env.CLIENT_URL?.split(',')||true}));app.use(express.json({limit:'1mb'}));
 let firebaseReady=false;try{if(process.env.FIREBASE_SERVICE_ACCOUNT_JSON){const serviceAccount=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);admin.initializeApp({credential:admin.credential.cert(serviceAccount)});firebaseReady=true;}}catch(e){console.error('Firebase Admin setup error:',e.message)}
 const supabase=createClient(process.env.SUPABASE_URL||'https://example.supabase.co',process.env.SUPABASE_ANON_KEY||'placeholder');
+const adminEmails=new Set((process.env.ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+const supabaseAdmin=process.env.SUPABASE_SERVICE_ROLE_KEY ? createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}}) : null;
+function requireAdmin(req,res,next){if(!req.user?.email||!adminEmails.has(req.user.email.toLowerCase()))return res.status(403).json({message:'Admin access required'});if(!supabaseAdmin)return res.status(503).json({message:'Admin user listing is not configured on the server'});next();}
 app.get('/api/health',(_q,r)=>r.json({status:'ok',service:'FinWise AI API'}));app.use('/api',authRequired(supabase));
-app.get('/api/profile',(q,r)=>r.json({profile:{id:q.user.id,email:q.user.email,...q.user.user_metadata}}));
+app.get('/api/profile',(q,r)=>r.json({profile:{id:q.user.id,email:q.user.email,...q.user.user_metadata,role:adminEmails.has((q.user.email||'').toLowerCase())?'admin':'user'}}));
+app.get('/api/admin/users',requireAdmin,async(q,r)=>{try{const page=Math.max(1,Number(q.query.page)||1);const {data,error}=await supabaseAdmin.auth.admin.listUsers({page,perPage:50});if(error)throw error;r.json({items:(data.users||[]).map(u=>({id:u.id,email:u.email,createdAt:u.created_at,lastSignInAt:u.last_sign_in_at,confirmed:!!u.email_confirmed_at})),page,total:data.total||null});}catch(e){r.status(502).json({message:'Could not load users from authentication provider'});}});
 app.get('/api/transactions',async(q,r)=>r.json({items:await Transaction.find({userId:q.user.id}).sort({date:-1}).lean()}));
 app.post('/api/transactions',async(q,r)=>{const x=await Transaction.create({...q.body,userId:q.user.id});r.status(201).json({item:x})});
 app.delete('/api/transactions/:id',async(q,r)=>{await Transaction.deleteOne({_id:q.params.id,userId:q.user.id});r.json({ok:true})});

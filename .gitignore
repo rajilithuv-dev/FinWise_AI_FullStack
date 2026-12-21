@@ -1,31 +1,25 @@
-node_modules
-.env
-.env.*
-dist
-.expo
-.DS_Store
-# Environment files - Do not upload
+# Local environment files: keep on this computer, never commit to Git
 .env
 .env.*
 *.env
 **/.env
 **/.env.*
 **/*.env
+!.env.example
+!**/.env.example
 
-# Dependencies
+# Dependencies and generated output
 node_modules/
 **/node_modules/
-
-# Build folders
 dist/
+**/dist/
 build/
+.expo/
 .next/
 coverage/
 
-# Logs
+# Logs and OS files
 *.log
 npm-debug.log*
-
-# System files
 .DS_Store
 Thumbs.db
